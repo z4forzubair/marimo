@@ -24,7 +24,7 @@ from tests._data.mocks import create_dataframes
 HAS_DEPS = DependencyManager.altair.has() and DependencyManager.polars.has()
 
 if TYPE_CHECKING:
-    from narwhals.typing import IntoDataFrame
+    from narwhals.stable.v2.typing import IntoDataFrame
 
 
 def assert_vegalite_mimetype(mime: str) -> None:
