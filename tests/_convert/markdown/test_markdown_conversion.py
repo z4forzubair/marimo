@@ -1,6 +1,7 @@
 # Copyright 2026 Marimo. All rights reserved.
 from __future__ import annotations
 
+import ast
 import os
 import subprocess
 import sys
@@ -1139,6 +1140,39 @@ def test_sql_f_string_markdown_round_trip(
         convert_from_ir_to_markdown(round_tripped, filename="notebook.md")
         == markdown
     )
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        pytest.param('engine=engines["primary"]', id="subscript-engine"),
+        pytest.param("engine=clients.postgres", id="attribute-engine"),
+        pytest.param("output=show_output", id="variable-output"),
+    ],
+)
+def test_sql_expression_arguments_survive_markdown_round_trip(
+    arguments: str,
+) -> None:
+    notebook = NotebookSerializationV1(
+        app=AppInstantiation(options={}),
+        cells=[
+            CellDef(
+                name="_",
+                code=f'df = mo.sql(f"SELECT 1", {arguments})',
+                options={},
+            )
+        ],
+        filename="notebook.py",
+    )
+
+    markdown = convert_from_ir_to_markdown(notebook, filename="notebook.md")
+    round_tripped = convert_from_md_to_marimo_ir(markdown)
+
+    call = ast.parse(round_tripped.cells[-1].code).body[0].value
+    expected = ast.parse(f"f({arguments})").body[0].value
+    assert [ast.dump(k) for k in call.keywords] == [
+        ast.dump(k) for k in expected.keywords
+    ]
 
 
 def test_sql_markdown_authored_invalid_escapes_are_normalized() -> None:

@@ -8,7 +8,6 @@ import textwrap
 from typing import TYPE_CHECKING
 
 from marimo._ast import codegen
-from marimo._ast.compiler import const_or_id
 from marimo._ast.names import is_internal_cell_name
 from marimo._convert.common.format import get_markdown_from_cell
 from marimo._convert.markdown.flavor import normalize_markdown_flavor
@@ -203,7 +202,13 @@ def _get_sql_options_from_cell(code: str) -> dict[str, str] | None:
             return None
         if value.keywords:
             for keyword in value.keywords:  # type: ignore[attr-defined]
-                options[keyword.arg] = const_or_id(keyword.value)  # type: ignore[attr-defined]
+                if isinstance(keyword.value, ast.Constant):
+                    options[keyword.arg] = f"{keyword.value.value}"
+                # Only a literal `output` fits in the fence options.
+                elif keyword.arg == "output":
+                    return None
+                else:
+                    options[keyword.arg] = ast.unparse(keyword.value)
         output = options.pop("output", "True").lower()
         if output == "false":
             options["hide_output"] = "True"
